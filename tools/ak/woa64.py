@@ -344,8 +344,19 @@ def ffu(a):
         found = [os.path.join(r, f) for r, _, fs in os.walk(t) for f in fs if f.lower() == 'microsoftphonefm.xml']
         if not found:
             sys.exit('ak: no MicrosoftPhoneFM.xml in the kit\'s Microsoft.PhoneFM.cab')
+        # with the apps archive (woa64/apps, a submodule) the kit's stub applications are left out: Woa64Apps, below,
+        # brings the applications themselves (they are ARM32, so only next to the guest packages)
+        apps, stubs = repo('apps'), []
+        withapps = guest and os.path.exists(os.path.join(apps, 'index.json')) and \
+            bool(json.load(open(os.path.join(apps, 'index.json')))['files'])
+        if withapps:
+            stubs = subprocess.run(['python3', repo('tools', 'appspkg.py'), '--stubs', kit,
+                                    os.path.join(oem, 'OEMInput.xml'), apps, found[0],
+                                    os.path.join(kit, 'FMFiles', 'arm64', 'MSOptionalFeatures.xml')],
+                                   check=True, capture_output=True, text=True).stdout.split()
+            ak.say('%d stub applications of the kit left out for Woa64Apps' % len(stubs))
         ak.sh(['python3', repo('tools', 'fm-noguest.py'), found[0], os.path.join(F, 'phonefm', 'MicrosoftPhoneFM.xml')]
-               + keepguest + ['--drop'] + KIT_DROP, log=log)
+               + keepguest + ['--drop'] + KIT_DROP + stubs, log=log)
         # what the ARM64 system needs out of the guest packages, as one generated package (tools/guestdata.py):
         # only when the image is built without them
         if not guest:
@@ -370,10 +381,9 @@ def ffu(a):
         fmp = os.path.join(F, img['fm'])
         kept = ''.join(l for l in open(fmp).read().splitlines(True) if 'Woa64GuestData.spkg' not in l)
         open(fmp, 'w').write(kept)
-    # the applications of the apps archive (woa64/apps, a submodule) over the kit's stubs and older versions, as one
-    # generated package (tools/appspkg.py says how): they are ARM32, so only next to the guest packages
-    apps = repo('apps')
-    if guest and os.path.exists(os.path.join(apps, 'index.json')) and json.load(open(os.path.join(apps, 'index.json')))['files']:
+    # the applications of the apps archive in place of the kit's stubs and over its older versions, as one generated
+    # package (tools/appspkg.py says how)
+    if withapps:
         ak.sh(['python3', repo('tools', 'appspkg.py'), kit, os.path.join(oem, 'OEMInput.xml'), apps,
                os.path.join(F, 'src'), os.path.join(F, 'src', '%s.Woa64Apps.pkg.xml' % ak.DEVICE), kitfm,
                os.path.join(kit, 'FMFiles', 'arm64', 'MSOptionalFeatures.xml')], log=log)
