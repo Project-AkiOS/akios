@@ -11,6 +11,7 @@
 The Windows tools run through WSL's interop; their inputs and outputs are under [woa64] work, a Windows directory on
 the same drive as the kit (msroot is a hard-link copy of the kit's MSPackages). docs/woa64.md has the versions.
 """
+import json
 import struct
 import concurrent.futures, contextlib, hashlib, os, secrets, shutil, subprocess, sys, tempfile, time, uuid
 
@@ -368,6 +369,19 @@ def ffu(a):
         packages = [n for n in packages if not n.endswith('.Woa64GuestData')]
         fmp = os.path.join(F, img['fm'])
         kept = ''.join(l for l in open(fmp).read().splitlines(True) if 'Woa64GuestData.spkg' not in l)
+        open(fmp, 'w').write(kept)
+    # the applications of the apps archive (woa64/apps, a submodule) over the kit's stubs and older versions, as one
+    # generated package (tools/appspkg.py says how): they are ARM32, so only next to the guest packages
+    apps = repo('apps')
+    if guest and os.path.exists(os.path.join(apps, 'index.json')) and json.load(open(os.path.join(apps, 'index.json')))['files']:
+        ak.sh(['python3', repo('tools', 'appspkg.py'), kit, os.path.join(oem, 'OEMInput.xml'), apps,
+               os.path.join(F, 'src'), os.path.join(F, 'src', '%s.Woa64Apps.pkg.xml' % ak.DEVICE), kitfm,
+               os.path.join(kit, 'FMFiles', 'arm64', 'MSOptionalFeatures.xml')], log=log)
+    else:
+        ak.say('no apps archive (woa64/apps) or no guest packages: no %s.Woa64Apps package' % ak.DEVICE)
+        packages = [n for n in packages if not n.endswith('.Woa64Apps')]
+        fmp = os.path.join(F, img['fm'])
+        kept = ''.join(l for l in open(fmp).read().splitlines(True) if 'Woa64Apps.spkg' not in l)
         open(fmp, 'w').write(kept)
     if any(fs for _, _, fs in os.walk(os.path.join(sp, 'src'))):
         # the conversion depends on the policy files alone: kept from one build to the next
