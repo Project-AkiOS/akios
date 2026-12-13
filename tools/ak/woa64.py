@@ -139,11 +139,13 @@ def drivers(a):
             sys.exit('ak: no driver %s (%s: %s)' % (n, dev['dir'], ', '.join(dev['build'])))
         log = os.path.join(d, n + '.log')
         ak.say('building', n, '(log:', log + ')')
-        if os.path.exists(repo(dev['dir'], n, 'build.sh')):
+        # where the project is, when not in a directory of its name (the parts of one driver under one directory)
+        at = dev.get('paths', {}).get(n, n)
+        if os.path.exists(repo(dev['dir'], at, 'build.sh')):
             # a project built with LLVM in WSL (Woa64Arm32: ARM64 and ARM32 binaries): every file it leaves is signed
             # into out/drivers/<name>/, which the package names as <name>\...
             built_n, dst = os.path.join(d, n), os.path.join(out, n)
-            ak.sh(['bash', repo(dev['dir'], n, 'build.sh'), built_n], log=log)
+            ak.sh(['bash', repo(dev['dir'], at, 'build.sh'), built_n], log=log)
             shutil.rmtree(dst, ignore_errors=True)
             for root, _, files in os.walk(built_n):
                 for f in files:
@@ -151,7 +153,7 @@ def drivers(a):
                     os.makedirs(os.path.dirname(os.path.join(dst, rel)), exist_ok=True)
                     kitsign(os.path.join(root, f), os.path.join(dst, rel), log)
             continue
-        ak.sh([wsl(conf()['msbuild']), win(os.path.join(src, n, n + '.vcxproj')), '-nologo', '-v:minimal',
+        ak.sh([wsl(conf()['msbuild']), win(os.path.join(src, *at.split('/'), n + '.vcxproj')), '-nologo', '-v:minimal',
                '-p:Configuration=Release', '-p:Platform=ARM64', '-p:SolutionDir=' + win(src) + '\\'], log=log, cwd=src)
         # a project builds a kernel driver (.sys) or, like the RIL driver, a user-mode DLL, or a program
         ext = next((e for e in ('.sys', '.dll', '.exe') if os.path.exists(os.path.join(built, n + e))), '.sys')
