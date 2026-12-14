@@ -99,8 +99,8 @@ kernel   = "akitawoa64-kernel"         # what build_uefi.py leaves in Build/<pac
 
 [target.woa64.drivers]
 dir   = "akita"                        # woa64/<dir>: this phone's drivers (one directory and .vcxproj each)
-build = ["Woa64Display", "Woa64Wdt", "Woa64DiskId", "Woa64Ufs", "Woa64Ril", "Woa64Arm32", "Woa64Buttons", "Woa64Touch", "Woa64Battery", "Woa64Thermal", "Woa64Ext4", "Woa64F2fs", "Woa64AndroidVol", "Woa64Gpu", "Woa64GpuTest", "Woa64Wifi", "Woa64Modem"]
-paths = { Woa64Gpu = "Woa64Gpu/kmd", Woa64GpuTest = "Woa64Gpu/test" }   # projects not in a directory of their name
+build = ["Woa64Display", "Woa64Wdt", "Woa64DiskId", "Woa64Ufs", "Woa64Ril", "Woa64Arm32", "Woa64Buttons", "Woa64Touch", "Woa64Battery", "Woa64Thermal", "Woa64Ext4", "Woa64F2fs", "Woa64AndroidVol", "Woa64Gpu", "Woa64GpuTest", "Woa64GpuUmd", "Woa64Wifi", "Woa64Modem"]
+paths = { Woa64Gpu = "Woa64Gpu/kmd", Woa64GpuTest = "Woa64Gpu/test", Woa64GpuUmd = "Woa64Gpu/umd" }   # projects not in a directory of their name
 
 [target.woa64.image]
 oem        = "akita/oem"               # woa64/<oem>: package definitions, feature manifest, OEMInput.xml, BCD
