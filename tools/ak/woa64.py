@@ -15,6 +15,8 @@ import json
 import struct
 import concurrent.futures, contextlib, hashlib, os, secrets, shutil, subprocess, sys, tempfile, time, uuid
 
+from . import uib
+
 ak = None          # the ak module (tools/ak/__main__.py), set by run()
 
 COMMANDS = ('drivers', 'ffu', 'images', 'flash', 'doctor')
@@ -578,16 +580,33 @@ FILE_PATCHES = (
 )
 
 
+def layout_patches():
+    """the device's own values in the shell's layouts ([image] shell_layout): {file: {layout: {name: {side: n}}}}"""
+    return [(rel, lay) for rel, lay in ak.CONF['image'].get('shell_layout', {}).items()]
+
+
 def patch_files(mainos, log):
+    """FILE_PATCHES (fixed bytes) and the device's shell_layout (values found by name, uib.py); the changed files are
+    signed again"""
     m = work('patch-mnt')
     os.makedirs(m, exist_ok=True)
     ak.sh(['sudo', '-n', 'ntfs-3g', '-o', 'loop,rw', os.path.realpath(mainos), m], log=log)
     n = 0
     try:
         with tempfile.TemporaryDirectory() as t:
-            for rel, patches in FILE_PATCHES:
+            jobs = [(rel, patches, {}) for rel, patches in FILE_PATCHES]
+            jobs += [(rel, [], lay) for rel, lay in layout_patches()]
+            for rel, patches, layouts in jobs:
                 path = ci_path(m, rel)
+                if not path:
+                    sys.exit('ak: no %s in MainOS' % rel)
                 data = bytearray(open(path, 'rb').read())
+                for layout, values in layouts.items():
+                    try:
+                        data, done = uib.set_insets(bytes(data), layout, values)
+                    except uib.UibError as e:
+                        sys.exit('ak: %s: %s' % (rel, e))
+                    open(log, 'a').write(''.join('%s: %s\n' % (rel, x) for x in done))
                 for name, old, new in patches:
                     assert len(old) == len(new)
                     at = data.find(old)

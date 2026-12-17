@@ -120,6 +120,12 @@ clears the dirty flag ImageApp leaves on MainOS, and makes the sparse images fas
 checks that the FFU's partition GUIDs match those DeviceLayout.xml pins: only partition contents are flashed, so the
 image must name the phone's partitions by their GUIDs ([woa64/akita/oem/README.md](../woa64/akita/oem/README.md#partition-guids)).
 
+`ak images` also changes the few Microsoft files that cannot be set up from an OEM package, and signs them again:
+the shell's table of screen sizes (`FILE_PATCHES` in `tools/ak/woa64.py`) and single margins in the shell's compiled
+layouts (`[target.woa64.image.shell_layout]` in the device's `device.toml`). The margins are found by their name
+(`tools/ak/uib.py`), so the same settings apply to the files of another kit; if a name or the format is not there, the
+build stops.
+
 Logs: every run's in `[paths] logs/woa64-<command>-<time>/` (for `ffu`: PkgGen, FeatureMerger and ImageApp's own).
 `ak ffu --keep` leaves the Sandbox running at the end, to look around in it.
 

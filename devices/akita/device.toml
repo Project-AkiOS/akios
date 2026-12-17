@@ -112,3 +112,10 @@ resolution = "1440x2560"               # the only resolution the 15254 kit has (
 flash      = ["EFIESP", "MainOS"]      # what `ak flash` writes (Data and DPP only with --data)
 dpp_sectors = 251                     # the phone's DPP partition (4 KiB sectors); the FFU's is larger
 efiesp     = "381840ae-7e45-4d49-83bf-cf0d5a3b8e54"   # the phone's EFIESP partition GUID (C:\\EFIESP mounts it)
+
+# akita's own values in the shell's layouts, found by name (tools/ak/uib.py), in layout units (480 across the panel, so
+# 2.25 pixels each). The panel's corners have a radius of 128 pixels: the status bar's outer items, 12 units from the
+# edge, were cut by them. left: the icons; right: the clock.
+[target.woa64.image.shell_layout."Windows/System32/ShellChrome.dll"."SYSTEMTRAYDYNAMIC.UIX"]
+SystemTray_PortraitPadding      = { left = 30 }
+SystemTray_ClockPaddingPortrait = { right = 30 }
