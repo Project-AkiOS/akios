@@ -2,20 +2,22 @@
 and its like. A value is found by its name, not by an offset, so the same request works on another build of the file;
 anything that does not look as expected stops with a UibError and nothing is changed.
 
-    set_insets(pe, 'SYSTEMTRAYDYNAMIC.UIX', {'SystemTray_PortraitPadding': {'left': 30}}) -> new bytes, what changed
+    set_values(pe, 'SYSTEMTRAYDYNAMIC.UIX', {'SystemTray_PortraitPadding': {'left': 30}}) -> new bytes, what changed
+
+Margins take left, top, right, bottom; sizes that the layout makes from a number and something else take width.
 
 Layouts of one file share a table, _DATATABLE.UIB. Two parts of it matter here, each an array of n 32-bit offsets
 counted from the array's own start, then the items:
   constants  u16 type, u8 flag, data (an inset is type 0x0b: four floats, left top right bottom, in layout units)
   strings    u16 length (top bit: one byte a character, else two), text; one more offset marks the end
-A layout names a field as {u32 string, u8 1, u16 type, u16 field} and its code (from the offset at byte 9 on) sets it
-with 25 <u16 constant> 0b <u16 field>.
+A layout names a field as {u32 string, u8 1, u16 type, u16 field}. Its code starts at the offset at byte 9; the part
+that sets a field is 2e <u16 field> <u32 end, from the code's start> ... 0b <u16 field>, where 25 <u16> loads a constant.
 """
 import re
 import struct
 
 SIDES = ('left', 'top', 'right', 'bottom')
-INSET = 0x0b
+SIZE, INSET, FLOAT = 0x09, 0x0b, 0x0c
 
 
 class UibError(Exception):
@@ -96,8 +98,20 @@ def _tables(t):
     return consts, text
 
 
-def set_insets(pe, layout, values):
-    """set sides of the insets VALUES ({name: {side: number}}) of LAYOUT in the PE file's bytes"""
+def _setter(d, code, field):
+    """the code that sets FIELD, without its last instruction (the store)"""
+    f, found = struct.pack('<H', field), []
+    for m in re.finditer(b'\x2e' + re.escape(f) + b'(....)', d[code:], re.S):
+        a, e = code + m.end(), code + struct.unpack('<I', m.group(1))[0]
+        if a < e <= len(d) and d[e - 3:e] == b'\x0b' + f:
+            found.append(d[a:e - 3])
+    if len(found) != 1:
+        raise UibError('field %d is set %d times' % (field, len(found)))
+    return found[0]
+
+
+def set_values(pe, layout, values):
+    """change VALUES ({name: {side or 'width': number}}) of LAYOUT in the PE file's bytes"""
     b = bytearray(pe)
     res = _resources(pe)
     if layout not in res or '_DATATABLE.UIB' not in res:
@@ -113,31 +127,35 @@ def set_insets(pe, layout, values):
             codes[k] = (pe[o:o + n], struct.unpack_from('<I', pe, o + 9)[0])
     d, code = codes[layout]
     done = []
-    for name, sides in values.items():
+    for name, parts in values.items():
+        wide = set(parts) == {'width'}
+        if not wide and not set(parts) <= set(SIDES):
+            raise UibError('%s: give width, or sides (%s)' % (name, ', '.join(SIDES)))
         if text.count(name) != 1:
             raise UibError('%s occurs %d times' % (name, text.count(name)))
-        sym = struct.pack('<IBH', text.index(name), 1, INSET)
+        sym = struct.pack('<IBH', text.index(name), 1, SIZE if wide else INSET)
         fields = {struct.unpack_from('<H', d, m.end())[0] for m in re.finditer(re.escape(sym), d[:code])}
         if len(fields) != 1:
-            raise UibError('%s: %s names it %d times as an inset' % (name, layout, len(fields)))
-        set_ = [m.group(1) for m in re.finditer(b'\x25(..)\x0b' + re.escape(struct.pack('<H', fields.pop())), d[code:],
-                                                re.S)]
-        if len(set_) != 1:
-            raise UibError('%s is set %d times' % (name, len(set_)))
-        c = struct.unpack('<H', set_[0])[0]
+            raise UibError('%s: %s names it %d times as %s' % (name, layout, len(fields),
+                                                               'a size' if wide else 'an inset'))
+        how = _setter(d, code, fields.pop())
+        # an inset is one constant; a width the first of the two numbers a size is made of (03 <type> <which> 02)
+        if how[:1] != b'\x25' or (how[-6:] != b'\x03\x09\0\x01\0\x02' if wide else len(how) != 3):
+            raise UibError('%s is set in another way than expected' % name)
+        c = struct.unpack_from('<H', how, 1)[0]
         # a constant can serve several values: changing it must change this one only
-        uses = [k for k, (x, start) in codes.items() for _ in re.finditer(b'\x25' + re.escape(set_[0]), x[start:])]
+        uses = [k for k, (x, start) in codes.items() for _ in re.finditer(re.escape(how[:3]), x[start:])]
         if uses != [layout]:
             raise UibError('%s: its constant is also used in %s' % (name, ', '.join(uses)))
-        if c >= len(consts) or struct.unpack_from('<HB', t, consts[c]) != (INSET, 0):
-            raise UibError('%s: constant %d is no inset' % (name, c))
-        at = base + consts[c] + 3
-        old = struct.unpack_from('<4f', b, at)
+        if c >= len(consts) or struct.unpack_from('<HB', t, consts[c]) != (FLOAT if wide else INSET, 0):
+            raise UibError('%s: constant %d has another type than expected' % (name, c))
+        at, form = base + consts[c] + 3, '<f' if wide else '<4f'
+        old = struct.unpack_from(form, b, at)
         if not all(-500 < x < 500 for x in old):
-            raise UibError('%s: not a plausible inset' % name)
+            raise UibError('%s: not plausible: %s' % (name, old))
         new = list(old)
-        for side, v in sides.items():
-            new[SIDES.index(side)] = float(v)
-        struct.pack_into('<4f', b, at, *new)
-        done.append('%s %s -> %s at 0x%x' % (name, tuple(old), tuple(new), at))
+        for part, v in parts.items():
+            new[0 if wide else SIDES.index(part)] = float(v)
+        struct.pack_into(form, b, at, *new)
+        done.append('%s %s -> %s at 0x%x' % (name, old, tuple(new), at))
     return bytes(b), done

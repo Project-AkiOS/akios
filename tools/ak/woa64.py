@@ -581,7 +581,7 @@ FILE_PATCHES = (
 
 
 def layout_patches():
-    """the device's own values in the shell's layouts ([image] shell_layout): {file: {layout: {name: {side: n}}}}"""
+    """the device's own values in the shell's layouts ([image] shell_layout): {file: {layout: {name: {side or width: n}}}}"""
     return [(rel, lay) for rel, lay in ak.CONF['image'].get('shell_layout', {}).items()]
 
 
@@ -603,7 +603,7 @@ def patch_files(mainos, log):
                 data = bytearray(open(path, 'rb').read())
                 for layout, values in layouts.items():
                     try:
-                        data, done = uib.set_insets(bytes(data), layout, values)
+                        data, done = uib.set_values(bytes(data), layout, values)
                     except uib.UibError as e:
                         sys.exit('ak: %s: %s' % (rel, e))
                     open(log, 'a').write(''.join('%s: %s\n' % (rel, x) for x in done))

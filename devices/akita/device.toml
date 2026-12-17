@@ -119,3 +119,4 @@ efiesp     = "381840ae-7e45-4d49-83bf-cf0d5a3b8e54"   # the phone's EFIESP parti
 [target.woa64.image.shell_layout."Windows/System32/ShellChrome.dll"."SYSTEMTRAYDYNAMIC.UIX"]
 SystemTray_PortraitPadding      = { left = 30 }
 SystemTray_ClockPaddingPortrait = { right = 30 }
+SystemTray_ClockPanelMinimumSizePortrait = { width = 68 }   # what the battery leaves free for the clock: 50, + the 18 above

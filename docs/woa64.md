@@ -121,8 +121,8 @@ checks that the FFU's partition GUIDs match those DeviceLayout.xml pins: only pa
 image must name the phone's partitions by their GUIDs ([woa64/akita/oem/README.md](../woa64/akita/oem/README.md#partition-guids)).
 
 `ak images` also changes the few Microsoft files that cannot be set up from an OEM package, and signs them again:
-the shell's table of screen sizes (`FILE_PATCHES` in `tools/ak/woa64.py`) and single margins in the shell's compiled
-layouts (`[target.woa64.image.shell_layout]` in the device's `device.toml`). The margins are found by their name
+the shell's table of screen sizes (`FILE_PATCHES` in `tools/ak/woa64.py`) and single margins and widths in the shell's
+compiled layouts (`[target.woa64.image.shell_layout]` in the device's `device.toml`). They are found by their name
 (`tools/ak/uib.py`), so the same settings apply to the files of another kit; if a name or the format is not there, the
 build stops.
 
