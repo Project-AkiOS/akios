@@ -13,7 +13,7 @@ on the panel; it does not reach the lock screen yet.
 | Command | Runs on | Makes |
 |---|---|---|
 | `ak firmware [--no-wdat]` | WSL (Mu-Silicium) | `firmware.img`, the woa64 firmware package (`--no-wdat`: without the WDAT table, a bring-up experiment) |
-| `ak drivers [NAME..]` | Windows: VS 2017 MSBuild, through WSL's interop; signed in WSL | `drivers/*.sys` (+ INF), signed with the kit's OEM test certificate |
+| `ak drivers [NAME..]` | Windows: VS 2022 MSBuild (64-bit), through WSL's interop; signed in WSL | `drivers/*.sys` (+ INF), signed with the kit's OEM test certificate |
 | `ak ffu [--keep]` | Windows Sandbox: PkgGen, FeatureMerger, ImageApp | `<device>.ffu` |
 | `ak images [--ffu F]` | WSL | `EFIESP`, `MainOS`, `Data` `.img` and `.simg` (EFIESP with our BCD) |
 | `ak flash [--data]` | fastboot | writes `EFIESP.simg` and `MainOS.simg` (and `Data.simg`) to the partitions of those names |
@@ -44,9 +44,10 @@ with (contemporary with build 14901's ARM64 support); newer Visual Studio, SDK o
 
 | What | Version | Notes |
 |---|---|---|
-| Visual Studio 2017 | 15.9 (any edition) | workload "Desktop development with C++", component "Visual C++ compilers and libraries for ARM64" |
-| Windows SDK | 10.0.16299.91 | the Fall Creators Update SDK |
-| Windows Driver Kit | 10.0.16299.15 | with its Visual Studio extension and the ARM/ARM64 additions; brings PkgGen, FeatureMerger and the kit's OEM test certificates (`Windows Kits\10\Tools`) |
+| Visual Studio 2022 | 17.14 (any edition) | workload "Desktop development with C++"; components: MSVC v143 ARM64/ARM64EC build tools and their Spectre-mitigated libs, "Windows Driver Kit" |
+| Windows SDK + WDK | 10.0.26100 | the drivers' headers, libraries and driver toolset |
+| Windows SDK | 10.0.16299.91 | the Fall Creators Update SDK: for the Windows 10 Mobile image tools only |
+| Windows Driver Kit | 10.0.16299.15 | for the Windows 10 Mobile image only (and Woa64Ril, which still needs Visual Studio 2017); brings PkgGen, FeatureMerger and the kit's OEM test certificates (`Windows Kits\10\Tools`) |
 | Windows Phone imaging tools | 10.0.15063 | ImageApp and its libraries (`Tools\bin\i386`) from the 15063 Windows Driver Kit's phone tools; `[woa64] kits15063` points at the `Windows Kits\10` directory holding them |
 | Windows 10 Mobile adaptation kit | 14901, ARM64 | Microsoft's packages (`MSPackages`) and feature manifests (`FMFiles`); not redistributable, never committed. Only this kit's binaries go into the image |
 | Windows Sandbox | the Windows feature | PkgGen (driver packages) and ImageApp need it: they load registry hives and stage drivers into an offline driver store, which the host refuses |
