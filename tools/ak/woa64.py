@@ -127,6 +127,14 @@ def kitsign(src, dst, log):
                '-h', 'sha256', '-in', bare, '-out', dst], log=log)
 
 
+def kit_root():
+    """The driver kit MSBuild uses, when it is not the installed one: a newer kit installed beside the 16299 one
+    replaces the shared build files of Windows Kits\\10\\build, which Visual Studio 2017's driver toolset cannot
+    load. wdk_root (the configuration, or AK_WDK_ROOT) names a kit root that holds the 16299 build files."""
+    root = os.environ.get('AK_WDK_ROOT') or conf().get('wdk_root')
+    return ['-p:WDKContentRoot=' + root.rstrip('\\') + '\\'] if root else []
+
+
 def drivers(a):
     d, dev = ak.rundir('drivers'), ak.CONF['drivers']
     names = a.names or dev['build']
@@ -157,7 +165,8 @@ def drivers(a):
                     kitsign(os.path.join(root, f), os.path.join(dst, rel), log)
             continue
         ak.sh([wsl(conf()['msbuild']), win(os.path.join(src, *at.split('/'), n + '.vcxproj')), '-nologo', '-v:minimal',
-               '-p:Configuration=Release', '-p:Platform=ARM64', '-p:SolutionDir=' + win(src) + '\\'], log=log, cwd=src)
+               '-p:Configuration=Release', '-p:Platform=ARM64', '-p:SolutionDir=' + win(src) + '\\'] + kit_root(),
+              log=log, cwd=src)
         # a project builds a kernel driver (.sys) or, like the RIL driver, a user-mode DLL, or a program
         ext = next((e for e in ('.sys', '.dll', '.exe') if os.path.exists(os.path.join(built, n + e))), '.sys')
         kitsign(os.path.join(built, n + ext), os.path.join(out, n + ext), log)
